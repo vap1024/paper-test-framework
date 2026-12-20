@@ -113,6 +113,8 @@ def parse_journal(text: str) -> list[dict]:
             net = float(row["net_pct"])
         except (TypeError, ValueError) as exc:
             raise ValueError(f"journal line {line_no}: net_pct is not a number") from exc
+        if not math.isfinite(net):
+            raise ValueError(f"journal line {line_no}: net_pct is not finite")
         parsed = {k: v for k, v in row.items() if k is not None}
         parsed["basket"] = basket
         parsed["net_pct"] = net
@@ -126,8 +128,24 @@ def load_journal(path: str | Path) -> list[dict]:
 
 # ----------------------------------------------------------------- stats --
 
+def _require_finite_number(value: object, argument: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        finite = False
+    else:
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:
+            finite = False
+    if not finite:
+        if argument == "values":
+            raise ValueError("values must contain only finite numbers")
+        raise ValueError(f"{argument} must be a finite number")
+
 def percentile(values: list[float], pct: float) -> float:
     """Linear-interpolation percentile (pct in 0..100)."""
+    _require_finite_number(pct, "pct")
+    for value in values:
+        _require_finite_number(value, "values")
     if not 0.0 <= pct <= 100.0:
         raise ValueError(f"percentile pct must be within 0..100, got {pct}")
     if not values:
@@ -146,7 +164,11 @@ def stats_of(positions: list[dict]) -> dict | None:
     """Summary statistics for one basket's closed paper positions."""
     if not positions:
         return None
-    nets = [float(p["net_pct"]) for p in positions]
+    nets = []
+    for position in positions:
+        net = position["net_pct"]
+        _require_finite_number(net, "net_pct")
+        nets.append(float(net))
     total = sum(nets)
     without_top1 = total - max(nets) if len(nets) > 1 else 0.0
     return {

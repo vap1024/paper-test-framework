@@ -133,6 +133,11 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_journal("basket,asset,net_pct\n,SYN-1,5.0\n")
 
+    def test_non_finite_net_is_rejected(self) -> None:
+        for bad in ("nan", "inf", "-inf", "1e999"):
+            with self.subTest(value=bad), self.assertRaises(ValueError):
+                parse_journal(f"basket,asset,net_pct\nb,SYN-1,{bad}\n")
+
 
 class StatsTests(unittest.TestCase):
     def test_stats_and_percentiles(self) -> None:
@@ -158,6 +163,30 @@ class StatsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 percentile([1.0, 2.0, 3.0, 4.0], bad)
 
+    def test_percentile_rejects_invalid_pct_and_values(self) -> None:
+        for bad in ("50", True, float("nan"), float("inf")):
+            with self.subTest(pct=bad), self.assertRaises(ValueError):
+                percentile([1.0, 2.0], bad)
+        for bad_values in ([1.0, float("nan")], [1.0, float("inf")],
+                           [1.0, "2"], [1.0, True]):
+            with self.subTest(values=bad_values), self.assertRaises(ValueError):
+                percentile(bad_values, 50)
+
+    def test_percentile_rejects_huge_integers(self) -> None:
+        with self.assertRaisesRegex(ValueError, "values must contain only finite numbers"):
+            percentile([10**400], 50)
+        with self.assertRaisesRegex(ValueError, "pct must be a finite number"):
+            percentile([1.0], 10**400)
+
+    def test_stats_rejects_invalid_net_pct(self) -> None:
+        for bad in (True, "5", float("nan"), float("inf")):
+            with self.subTest(net_pct=bad), self.assertRaises(ValueError):
+                stats_of([{"net_pct": bad}])
+
+    def test_stats_rejects_huge_integer_net_pct(self) -> None:
+        with self.assertRaisesRegex(ValueError, "net_pct must be a finite number"):
+            stats_of([{"net_pct": 10**400}])
+
 
 class RunDemoTests(unittest.TestCase):
     def test_out_without_a_path_is_a_clean_error(self) -> None:
@@ -165,6 +194,10 @@ class RunDemoTests(unittest.TestCase):
 
 
 class VerdictTests(unittest.TestCase):
+    def test_non_finite_position_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            verdict_for(positions(2.0, 3.0, float("inf")), BAR)
+
     def test_pass(self) -> None:
         result = verdict_for(positions(2.0, 3.0, 4.0, -0.5), BAR)
         self.assertEqual(result["verdict"], "PASS")
