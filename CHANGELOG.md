@@ -16,15 +16,19 @@
 - `load_experiment()` now validates bar types and values, requires
   `baskets` to be a unique list of non-empty strings, and rejects a
   non-object JSON root with `ValueError`.
+- `parse_journal()`, `percentile()` and `stats_of()` now reject non-finite
+  (`nan`/`inf`), boolean and non-numeric numeric inputs with `ValueError`
+  instead of silently poisoning statistics and verdicts or crashing with
+  `TypeError`.
 
 ### Added
 
 - GitHub Actions workflow: unit tests, a demo smoke run and a check
   that the committed `examples/demo_report.md` matches a fresh demo
   run, on Python 3.11 and 3.12.
-- Tests for the three fixes above (17 tests total).
+- Tests for the four fixes above (17 tests total).
 - Validation tests for `load_experiment()` and the header-only journal
-  case (25 tests total).
+  case, including non-finite/mistyped-input tests (31 tests total).
 
 ## 0.1.0 - 2026-10-26
 
